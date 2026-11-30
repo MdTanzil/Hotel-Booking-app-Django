@@ -26,6 +26,10 @@ with a reservation calendar.
   options for guests via Find Booking
 - Member rate: signed-in members pay 10% less on room stays, plus
   late check-out until 1 PM and a free room upgrade when available
+- Promo codes: admin-managed discount codes for room stays, entered
+  on the booking form — when a code beats the member rate, the code's
+  discount is used instead (they never stack). Demo code `WELCOME10`
+  gives 10% off through 31 Dec 2027
 - Stripe Checkout (test mode) or pay at the hotel
 
 ### Content
@@ -53,6 +57,9 @@ with a reservation calendar.
 - Booking workflow: mark paid/unpaid, confirm (skips clashing
   bookings) and cancel, for room and package bookings
 - Leads (group enquiries) and table bookings with status workflow
+- Promo codes with validity dates and optional usage limits
+- Dashboard: occupancy rate, revenue, today's arrivals/departures
+  and per-room occupancy
 - Site information and hero slides (see below)
 - Jazzmin-themed Django admin; CKEditor rich-text editing for room
   descriptions

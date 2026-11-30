@@ -3,6 +3,7 @@ from datetime import time
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -163,6 +164,76 @@ class Package(BaseModel):
         return [line.strip() for line in self.terms.splitlines() if line.strip()]
 
 
+class PromoCode(BaseModel):
+    """A discount code for room stays, e.g. WELCOME10 for 10% off.
+
+    Codes apply to room bookings only — packages are already bundled
+    deals, like the member rate. When a booking has both a promo code
+    and the member rate, the larger discount wins (they never stack).
+    """
+
+    code = models.CharField(max_length=30, unique=True)
+    discount_percent = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(100)],
+        help_text="Percent off the stay, from 1 to 100.",
+    )
+    valid_from = models.DateField(
+        blank=True,
+        null=True,
+        help_text="First day the code works — leave empty for no start limit.",
+    )
+    valid_to = models.DateField(
+        blank=True,
+        null=True,
+        help_text="Last day the code works — leave empty for no end limit.",
+    )
+    max_uses = models.PositiveIntegerField(
+        blank=True,
+        null=True,
+        help_text="How many bookings may use this code — leave empty for unlimited.",
+    )
+
+    def clean(self):
+        super().clean()
+        self.code = (self.code or "").strip().upper()
+        if self.valid_from and self.valid_to and self.valid_to < self.valid_from:
+            raise ValidationError("Valid to must be on or after valid from.")
+
+    def save(self, *args, **kwargs):
+        self.code = (self.code or "").strip().upper()
+        super().save(*args, **kwargs)
+
+    @property
+    def discount_rate(self):
+        """The discount as a rate, e.g. 15% off is Decimal('0.15')."""
+        return Decimal(self.discount_percent) / Decimal("100")
+
+    @property
+    def uses(self):
+        """Bookings that used this code; cancelled bookings don't count."""
+        return (
+            Booking.objects.filter(promo_code=self)
+            .exclude(status=Booking.STATUS_CANCELLED)
+            .count()
+        )
+
+    def is_valid(self, on=None):
+        """Whether the code can be used on a given day (default today)."""
+        on = on or timezone.now().date()
+        if not self.active:
+            return False
+        if self.valid_from and on < self.valid_from:
+            return False
+        if self.valid_to and on > self.valid_to:
+            return False
+        if self.max_uses is not None and self.uses >= self.max_uses:
+            return False
+        return True
+
+    def __str__(self):
+        return f"{self.code} ({self.discount_percent}% off)"
+
+
 class Booking(BaseModel):
     STATUS_CONFIRMED = "confirmed"
     STATUS_CANCELLED = "cancelled"
@@ -213,6 +284,15 @@ class Booking(BaseModel):
     discount_rate = models.DecimalField(
         max_digits=3, decimal_places=2, default=Decimal("0")
     )
+    # Promo code used for this booking, if any. The discount it gave is
+    # folded into discount_rate (larger of promo and member rate wins).
+    promo_code = models.ForeignKey(
+        PromoCode,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="bookings",
+    )
 
     @property
     def contact_email(self):
@@ -221,6 +301,15 @@ class Booking(BaseModel):
         if self.user:
             return self.user.email
         return ""
+
+    @property
+    def nights(self):
+        return (self.end_date - self.start_date).days
+
+    @property
+    def stay_total(self):
+        """Total for this stay — the same value as stay_total_amount()."""
+        return self.stay_total_amount()
 
     def stay_total_amount(self):
         """Total for this stay at the rate locked in at booking time."""

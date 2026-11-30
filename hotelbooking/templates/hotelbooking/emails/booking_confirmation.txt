@@ -8,6 +8,8 @@ Check in: {{ booking.start_date }}
 Check out: {{ booking.end_date }}
 Nights: {{ nights }}
 Total: ${{ total }}
+{% if booking.promo_code %}Promo code: {{ booking.promo_code.code }} ({{ booking.promo_code.discount_percent }}% off)
+{% endif %}
 
 You can view, change or cancel your booking from the My Bookings page.
 Free cancellation is available until 2 days before your check-in date.

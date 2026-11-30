@@ -28,6 +28,7 @@ from hotelbooking.models import (
     HeroSlide,
     Package,
     Package_item,
+    PromoCode,
     Review,
     Room,
     RoomAmenity,
@@ -582,6 +583,17 @@ class Command(BaseCommand):
             if not slide.image or slide.image.name == expected:
                 self._ensure_image(slide.image, image_file)
             self.stdout.write(f"Hero slide: {heading}")
+
+        # Demo promo code: 10% off room stays, valid through 2027.
+        PromoCode.objects.get_or_create(
+            code="WELCOME10",
+            defaults={
+                "discount_percent": 10,
+                "valid_from": date(2026, 11, 30),
+                "valid_to": date(2027, 12, 31),
+            },
+        )
+        self.stdout.write("Promo code: WELCOME10 (10% off)")
 
         self._seed_demo_users()
 

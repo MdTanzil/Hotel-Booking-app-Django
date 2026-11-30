@@ -24,6 +24,7 @@ from .models import (
     Event,
     SiteSettings,
     HeroSlide,
+    PromoCode,
 )
 
 
@@ -410,6 +411,22 @@ class HeroSlideAdmin(admin.ModelAdmin):
         )
 
     preview_large.short_description = "Preview"
+
+
+@admin.register(PromoCode)
+class PromoCodeAdmin(admin.ModelAdmin):
+    list_display = (
+        "code",
+        "discount_percent",
+        "valid_from",
+        "valid_to",
+        "max_uses",
+        "uses",
+        "active",
+    )
+    list_filter = ("active",)
+    list_editable = ("active",)
+    search_fields = ("code",)
 
 
 @admin.register(TableBooking)

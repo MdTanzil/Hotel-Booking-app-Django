@@ -1,6 +1,6 @@
 from django.forms import ModelForm
 from django import forms
-from .models import Booking, Package_Booking, Contact, Review, Lead, TableBooking
+from .models import Booking, Package_Booking, Contact, Review, Lead, TableBooking, PromoCode
 from datetime import datetime
 
 # Create the form class.
@@ -29,6 +29,15 @@ class BookingForm(ModelForm):
         widget=forms.RadioSelect,
         initial=Booking.PAY_AT_PROPERTY,
     )
+    promo_code = forms.CharField(
+        required=False,
+        label="Promo code",
+        help_text=(
+            "Have a code? Enter it here — the discount is applied when "
+            "you book. If the code beats the member rate, the code's "
+            "discount is used instead."
+        ),
+    )
 
     def __init__(self, *args, stripe_available=True, **kwargs):
         super().__init__(*args, **kwargs)
@@ -39,7 +48,7 @@ class BookingForm(ModelForm):
 
     class Meta:
         model = Booking
-        exclude = ["active", "room", "user", "reference", "status", "payment_status", "discount_rate"]
+        exclude = ["active", "room", "user", "reference", "status", "payment_status", "discount_rate", "promo_code"]
 
     def clean(self):
         cleaned_data = super().clean()
@@ -47,6 +56,20 @@ class BookingForm(ModelForm):
         end_date = cleaned_data.get("end_date")
         if start_date and end_date and end_date <= start_date:
             self.add_error("end_date", "Check out date must be after check in date.")
+        code = (cleaned_data.get("promo_code") or "").strip()
+        if code:
+            promo = PromoCode.objects.filter(code__iexact=code).first()
+            if not promo:
+                self.add_error("promo_code", "This promo code doesn't exist.")
+            elif not promo.is_valid():
+                self.add_error(
+                    "promo_code",
+                    "This promo code has expired or is no longer valid.",
+                )
+            else:
+                cleaned_data["promo_code"] = promo
+        else:
+            cleaned_data["promo_code"] = None
         return cleaned_data
 
 

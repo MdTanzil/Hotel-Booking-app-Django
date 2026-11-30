@@ -294,7 +294,15 @@ class CreateBookingRoom(View):
             booking = form.save(commit=False)
             if request.user.is_authenticated:
                 booking.user = request.user
-            booking.discount_rate = member_discount_for(request.user)
+            member_rate = member_discount_for(request.user)
+            promo = form.cleaned_data.get("promo_code")
+            booking.discount_rate = member_rate
+            discount_source = "member" if member_rate else None
+            if promo:
+                booking.promo_code = promo
+                if promo.discount_rate > member_rate:
+                    booking.discount_rate = promo.discount_rate
+                    discount_source = "promo"
             booking.save()
             send_booking_confirmation(booking)
             nights = (
@@ -323,13 +331,22 @@ class CreateBookingRoom(View):
                     "from My Bookings.",
                 )
             else:
+                if discount_source == "promo":
+                    discount_note = (
+                        f" — promo code {promo.code} applied, "
+                        f"{promo.discount_percent}% off"
+                    )
+                elif discount_source == "member":
+                    discount_note = " — member rate applied, 10% off"
+                else:
+                    discount_note = ""
                 messages.success(
                     request,
                     f"Your booking for {room.room_name} is confirmed for "
                     f"{form.cleaned_data['start_date']} to "
                     f"{form.cleaned_data['end_date']} ({nights} night"
                     f"{'s' if nights != 1 else ''}, total ${total}"
-                    f"{' — member rate applied, 10% off' if booking.discount_rate else ''}). "
+                    f"{discount_note}). "
                     f"Your booking reference is {booking.reference}. "
                     "Our team will call you for confirmation.",
                 )
@@ -341,7 +358,15 @@ class CreateBookingRoom(View):
                 reference=booking.reference,
             )
         template_name = "hotelbooking/createBooking.html"
-        context = {"form": form, "id": pk, "room": room}
+        context = {
+            "form": form,
+            "id": pk,
+            "room": room,
+            "nightly_rate": discounted_price(
+                room.room_price, member_discount_for(request.user)
+            ),
+            "member_rate_applied": request.user.is_authenticated,
+        }
         return render(request, template_name, context)
 
 
@@ -434,9 +459,7 @@ class MyBookingsView(LoginRequiredMixin, TemplateView):
             .select_related("room")
             .order_by("-created_at")
         )
-        for booking in room_bookings:
-            booking.nights = (booking.end_date - booking.start_date).days
-            booking.stay_total = booking.stay_total_amount()
+        # nights / stay_total now come from Booking properties.
         package_bookings = (
             Package_Booking.objects.filter(user=self.request.user)
             .select_related("package")
