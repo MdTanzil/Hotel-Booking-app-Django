@@ -10,10 +10,10 @@
                             <div class="form-group p-3 align-self-stretch d-flex align-items-end">
                                 <div class="wrap">
                                     <label for="checkin_date">Check-in</label>
-                                    <input type="date"
+                                    <input type="text"
                                            name="start_date"
                                            id="checkin_date"
-                                           class="form-control"
+                                           class="form-control js-date-picker"
                                            placeholder="Check-in date">
                                 </div>
                             </div>
@@ -23,10 +23,10 @@
                             <div class="form-group p-3 align-self-stretch d-flex align-items-end">
                                 <div class="wrap">
                                     <label for="checkout_date">Check-out</label>
-                                    <input type="date"
+                                    <input type="text"
                                            name="end_date"
                                            id="checkout_date"
-                                           class="form-control"
+                                           class="form-control js-date-picker"
                                            placeholder="Check-out date">
                                 </div>
                             </div>
@@ -88,18 +88,5 @@
 </section>
 <style>
   /* Keep the date fields compact so they fit their column. */
-  .booking-form input[type="date"] { font-size: 14px; }
+  .booking-form .js-date-picker { font-size: 14px; background-color: #fff; cursor: pointer; }
 </style>
-<script>
-(function () {
-    // Clicking a date field opens the calendar picker, and past dates
-    // cannot be picked.
-    var today = new Date().toISOString().split('T')[0];
-    document.querySelectorAll('.booking-form input[type="date"]').forEach(function (input) {
-        input.min = today;
-        input.addEventListener('click', function () {
-            try { if (input.showPicker) input.showPicker(); } catch (e) {}
-        });
-    });
-})();
-</script>

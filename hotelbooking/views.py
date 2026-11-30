@@ -1,3 +1,4 @@
+import calendar as calendar_module
 import logging
 
 import stripe
@@ -734,6 +735,64 @@ class EventListView(ListView):
             Q(end_date__gte=today) | Q(end_date__isnull=True, start_date__gte=today),
             published=True,
         ).order_by("start_date")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        today = date.today()
+        try:
+            year = int(self.request.GET.get("year", today.year))
+            month = int(self.request.GET.get("month", today.month))
+            first_day = date(year, month, 1)
+        except ValueError:
+            first_day = date(today.year, today.month, 1)
+            year, month = first_day.year, first_day.month
+        days_in_month = calendar_module.monthrange(year, month)[1]
+        last_day = date(year, month, days_in_month)
+        prev_month = first_day - timedelta(days=1)
+        next_month = last_day + timedelta(days=1)
+
+        # Events overlapping the viewed month (multi-day events appear
+        # on every day they run).
+        month_events = Event.objects.filter(
+            Q(end_date__gte=first_day)
+            | Q(end_date__isnull=True, start_date__gte=first_day),
+            start_date__lte=last_day,
+            published=True,
+        ).order_by("start_date")
+        by_day = {}
+        for event in month_events:
+            end = event.end_date or event.start_date
+            day = max(event.start_date, first_day)
+            last = min(end, last_day)
+            while day <= last:
+                by_day.setdefault(day, []).append(event)
+                day += timedelta(days=1)
+
+        # Sunday-first grid: pad the first week, then chunk into weeks.
+        # Each cell is None (padding) or {"day": date, "events": [...]}.
+        cells = [None] * ((first_day.weekday() + 1) % 7)
+        cells += [
+            {"day": date(year, month, day), "events": by_day.get(date(year, month, day), [])}
+            for day in range(1, days_in_month + 1)
+        ]
+        while len(cells) % 7:
+            cells.append(None)
+        weeks = [cells[i : i + 7] for i in range(0, len(cells), 7)]
+
+        context.update(
+            {
+                "cal_year": year,
+                "cal_month": month,
+                "cal_month_name": calendar_module.month_name[month],
+                "cal_today": today,
+                "cal_weeks": weeks,
+                "cal_prev_year": prev_month.year,
+                "cal_prev_month": prev_month.month,
+                "cal_next_year": next_month.year,
+                "cal_next_month": next_month.month,
+            }
+        )
+        return context
 
 
 class EventDetailView(DetailView):

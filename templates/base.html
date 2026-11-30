@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="{% static 'css/aos.css' %}">
     <link rel="stylesheet" href="{% static 'css/ionicons.min.css' %}">
     <link rel="stylesheet" href="{% static 'css/bootstrap-datepicker.css' %}">
+    <link rel="stylesheet" href="{% static 'css/flatpickr.min.css' %}">
     <link rel="stylesheet" href="{% static 'css/jquery.timepicker.css' %}">
     <link rel="stylesheet" href="{% static 'css/flaticon.css' %}">
     <link rel="stylesheet" href="{% static 'css/icomoon.css' %}">
@@ -55,6 +56,16 @@
           width: auto;
         }
       }
+      /* Date picker (flatpickr) in the hotel gold, to match the theme. */
+      .flatpickr-day.selected, .flatpickr-day.startRange, .flatpickr-day.endRange,
+      .flatpickr-day.selected:hover, .flatpickr-day.startRange:hover, .flatpickr-day.endRange:hover {
+        background: #8d703b;
+        border-color: #8d703b;
+      }
+      .flatpickr-day.today { border-color: #8d703b; }
+      .flatpickr-day:hover { background: #f3e9d7; border-color: #f3e9d7; }
+      .flatpickr-months .flatpickr-prev-month:hover svg, .flatpickr-months .flatpickr-next-month:hover svg { fill: #8d703b; }
+      .flatpickr-current-month .flatpickr-monthDropdown-months:hover { background: #f3e9d7; }
       /* Navbar dropdowns (Explore / account): clean white menu with a soft shadow. */
       .ftco-navbar-light .dropdown-menu {
         border: none;
@@ -110,6 +121,8 @@
     <script src="{% static 'js/scrollax.min.js' %}"></script>
     <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBVWaKrjvy3MaE7SQ74_uJiULgl1JY0H2s&sensor=false"></script>
     <script src="{% static 'js/google-map.js' %}"></script>
+    <script src="{% static 'js/flatpickr.min.js' %}"></script>
+    <script src="{% static 'js/booking-dates.js' %}"></script>
     <script src="{% static 'js/main.js' %}"></script>
     <script>
       // Auto-dismiss popup messages after 5 seconds.
