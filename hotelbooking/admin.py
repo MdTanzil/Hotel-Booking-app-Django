@@ -86,8 +86,46 @@ class BookingAdmin(admin.ModelAdmin):
                 self.admin_site.admin_view(self.calendar_view),
                 name="hotelbooking_booking_calendar",
             ),
+            path(
+                "dashboard/",
+                self.admin_site.admin_view(self.dashboard_view),
+                name="hotelbooking_booking_dashboard",
+            ),
         ]
         return custom + urls
+
+    def dashboard_view(self, request):
+        """Admin dashboard: occupancy, arrivals/departures, revenue."""
+        from .dashboard import month_summary
+
+        today = date.today()
+        try:
+            year = int(request.GET.get("year", today.year))
+            month = int(request.GET.get("month", today.month))
+            first_day = date(year, month, 1)
+        except ValueError:
+            first_day = date(today.year, today.month, 1)
+            year, month = first_day.year, first_day.month
+        days_in_month = calendar_module.monthrange(year, month)[1]
+        last_day = date(year, month, days_in_month)
+        prev_month = first_day - timedelta(days=1)
+        next_month = last_day + timedelta(days=1)
+
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Dashboard",
+            "summary": month_summary(year, month, today=today),
+            "year": year,
+            "month": month,
+            "prev_year": prev_month.year,
+            "prev_month": prev_month.month,
+            "next_year": next_month.year,
+            "next_month": next_month.month,
+            "opts": self.model._meta,
+        }
+        return render(
+            request, "admin/hotelbooking/booking/dashboard.html", context
+        )
 
     def calendar_view(self, request):
         """Month grid: one row per room, one column per day, bookings as

@@ -1,0 +1,147 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  .dash-nav { margin: 1em 0; font-size: 1.1em; }
+  .dash-nav a { margin: 0 1em; }
+  .dash-cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 1em 0; }
+  .dash-card { flex: 1 1 160px; border: 1px solid #ddd; border-radius: 4px; padding: 12px 16px; background: #fff; }
+  .dash-card .label { font-size: 12px; color: #666; text-transform: uppercase; }
+  .dash-card .value { font-size: 28px; font-weight: bold; margin-top: 4px; }
+  .dash-card .sub { font-size: 12px; color: #666; margin-top: 2px; }
+  .dash-section { margin: 1.5em 0; }
+  .dash-section h2 { font-size: 16px; margin-bottom: 0.5em; }
+  table.dash { border-collapse: collapse; width: 100%; }
+  table.dash th, table.dash td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; font-size: 13px; }
+  table.dash th { background: #f5f5f5; }
+  .dash-empty { color: #666; font-style: italic; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+  &rsaquo; <a href="{% url 'admin:hotelbooking_booking_changelist' %}">Bookings</a>
+  &rsaquo; Dashboard
+</div>
+{% endblock %}
+
+{% block content %}
+<h1>Dashboard — {{ summary.month_name }} {{ year }}</h1>
+
+<div class="dash-nav">
+  <a href="?year={{ prev_year }}&amp;month={{ prev_month }}">&larr; Previous month</a>
+  <a href="?year={{ next_year }}&amp;month={{ next_month }}">Next month &rarr;</a>
+  <a href="{% url 'admin:hotelbooking_booking_calendar' %}">Reservation calendar</a>
+</div>
+
+<div class="dash-cards">
+  <div class="dash-card">
+    <div class="label">Occupancy rate</div>
+    <div class="value">{{ summary.occupancy.rate }}%</div>
+    <div class="sub">{{ summary.occupancy.booked_nights }} of {{ summary.occupancy.available_nights }} room-nights booked</div>
+  </div>
+  <div class="dash-card">
+    <div class="label">Revenue — {{ summary.month_name }}</div>
+    <div class="value">${{ summary.revenue|floatformat:0 }}</div>
+    <div class="sub">Rooms ${{ summary.room_revenue|floatformat:0 }} · Packages ${{ summary.package_revenue|floatformat:0 }}</div>
+  </div>
+  <div class="dash-card">
+    <div class="label">Arrivals today</div>
+    <div class="value">{{ summary.arrivals_today|length }}</div>
+    <div class="sub">{{ summary.today|date:"M d, Y" }} check-ins</div>
+  </div>
+  <div class="dash-card">
+    <div class="label">Departures today</div>
+    <div class="value">{{ summary.departures_today|length }}</div>
+    <div class="sub">{{ summary.today|date:"M d, Y" }} check-outs</div>
+  </div>
+  <div class="dash-card">
+    <div class="label">Bookings starting</div>
+    <div class="value">{{ summary.bookings_starting }}</div>
+    <div class="sub">{{ summary.package_bookings }} package bookings · {{ summary.cancellations }} cancelled</div>
+  </div>
+  <div class="dash-card">
+    <div class="label">To follow up</div>
+    <div class="value">{{ summary.new_leads }}</div>
+    <div class="sub">new enquiries · {{ summary.table_bookings_today }} table bookings today</div>
+  </div>
+</div>
+
+<div class="dash-section">
+  <h2>Arrivals today ({{ summary.today|date:"M d, Y" }})</h2>
+  {% if summary.arrivals_today %}
+  <table class="dash">
+    <tr><th>Guest</th><th>Room</th><th>Check-out</th><th>Reference</th><th>Paid</th></tr>
+    {% for b in summary.arrivals_today %}
+    <tr>
+      <td><a href="{% url 'admin:hotelbooking_booking_change' b.pk %}">{{ b.guest_name }}</a></td>
+      <td>{{ b.room.room_name }}</td>
+      <td>{{ b.end_date|date:"M d, Y" }}</td>
+      <td>{{ b.reference }}</td>
+      <td>{% if b.payment_status == "paid" %}✓ Paid{% else %}Unpaid{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="dash-empty">No arrivals today.</p>
+  {% endif %}
+</div>
+
+<div class="dash-section">
+  <h2>Departures today ({{ summary.today|date:"M d, Y" }})</h2>
+  {% if summary.departures_today %}
+  <table class="dash">
+    <tr><th>Guest</th><th>Room</th><th>Check-in</th><th>Reference</th><th>Paid</th></tr>
+    {% for b in summary.departures_today %}
+    <tr>
+      <td><a href="{% url 'admin:hotelbooking_booking_change' b.pk %}">{{ b.guest_name }}</a></td>
+      <td>{{ b.room.room_name }}</td>
+      <td>{{ b.start_date|date:"M d, Y" }}</td>
+      <td>{{ b.reference }}</td>
+      <td>{% if b.payment_status == "paid" %}✓ Paid{% else %}Unpaid{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="dash-empty">No departures today.</p>
+  {% endif %}
+</div>
+
+<div class="dash-section">
+  <h2>Arriving in the next 7 days</h2>
+  {% if summary.upcoming_arrivals %}
+  <table class="dash">
+    <tr><th>Check-in</th><th>Guest</th><th>Room</th><th>Nights</th><th>Reference</th></tr>
+    {% for b in summary.upcoming_arrivals %}
+    <tr>
+      <td>{{ b.start_date|date:"M d, Y" }}</td>
+      <td><a href="{% url 'admin:hotelbooking_booking_change' b.pk %}">{{ b.guest_name }}</a></td>
+      <td>{{ b.room.room_name }}</td>
+      <td>{{ b.end_date|timeuntil:b.start_date }}</td>
+      <td>{{ b.reference }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="dash-empty">No arrivals in the next 7 days.</p>
+  {% endif %}
+</div>
+
+<div class="dash-section">
+  <h2>Occupancy per room — {{ summary.month_name }} {{ year }}</h2>
+  <table class="dash">
+    <tr><th>Room</th><th>Nights booked</th><th>Occupancy</th></tr>
+    {% for row in summary.occupancy.per_room %}
+    <tr>
+      <td>{{ row.room.room_name }}</td>
+      <td>{{ row.nights }} of {{ summary.occupancy.days_in_month }}</td>
+      <td>{{ row.rate }}%</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="dash-empty">Occupancy = booked room-nights ÷ available room-nights. Cancelled bookings never count.</p>
+</div>
+{% endblock %}
