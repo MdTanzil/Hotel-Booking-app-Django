@@ -24,6 +24,7 @@ from .models import (
     Event,
     SiteSettings,
     HeroSlide,
+    GalleryPhoto,
     PromoCode,
 )
 
@@ -66,7 +67,13 @@ class PackageAdmin(admin.ModelAdmin):
 
 @admin.register(Booking)
 class BookingAdmin(admin.ModelAdmin):
-    list_display = ("reference", "guest_name", "room", "start_date", "end_date", "status", "payment_status", "payment_method", "discount_rate", "email", "user")
+    list_display = ("reference", "guest_name", "room", "start_date", "end_date", "status", "payment_status", "payment_method", "discount_rate", "has_requests", "email", "user")
+
+    def has_requests(self, obj):
+        return bool(obj.special_requests)
+
+    has_requests.boolean = True
+    has_requests.short_description = "Requests"
     list_filter = ("created_at", "status", "payment_status")
     list_editable = ("status", "payment_status")
     date_hierarchy = "start_date"
@@ -76,8 +83,29 @@ class BookingAdmin(admin.ModelAdmin):
         "mark_unpaid",
         "cancel_bookings",
         "confirm_bookings",
+        "send_checkin_reminder",
     ]
     change_list_template = "admin/hotelbooking/booking/change_list.html"
+
+    @admin.action(description="Send check-in reminder to selected bookings")
+    def send_checkin_reminder(self, request, queryset):
+        from django.utils import timezone
+
+        from .emails import send_checkin_reminder
+
+        sent = 0
+        for booking in queryset.filter(
+            status=Booking.STATUS_CONFIRMED, reminder_sent_at__isnull=True
+        ):
+            if send_checkin_reminder(booking):
+                booking.reminder_sent_at = timezone.now()
+                booking.save(update_fields=["reminder_sent_at"])
+                sent += 1
+        self.message_user(
+            request,
+            f"Check-in reminder sent to {sent} booking(s).",
+            messages.SUCCESS,
+        )
 
     def get_urls(self):
         urls = super().get_urls()
@@ -261,10 +289,16 @@ class BookingAdmin(admin.ModelAdmin):
 
 @admin.register(Package_Booking)
 class PackageBookingAdmin(admin.ModelAdmin):
-    list_display = ("reference", "name", "package", "phone_number", "status", "payment_status", "payment_method", "email", "user")
+    list_display = ("reference", "name", "package", "phone_number", "status", "payment_status", "payment_method", "has_requests", "email", "user")
     list_filter = ("status", "payment_status")
     list_editable = ("status", "payment_status")
     search_fields = ["name", "phone_number", "reference"]
+
+    def has_requests(self, obj):
+        return bool(obj.special_requests)
+
+    has_requests.boolean = True
+    has_requests.short_description = "Requests"
     actions = [
         "mark_paid",
         "mark_unpaid",
@@ -401,6 +435,54 @@ class HeroSlideAdmin(admin.ModelAdmin):
         )
 
     preview.short_description = "Image"
+
+    def preview_large(self, obj):
+        if not obj.image_src:
+            return "No image yet — upload one or paste an image link."
+        return format_html(
+            '<img src="{}" style="max-width:600px;width:100%;height:auto;" alt="">',
+            obj.image_src,
+        )
+
+    preview_large.short_description = "Preview"
+
+
+@admin.register(GalleryPhoto)
+class GalleryPhotoAdmin(admin.ModelAdmin):
+    list_display = ("preview", "title", "order", "active")
+    list_editable = ("order", "active")
+    search_fields = ("title", "caption")
+    fieldsets = (
+        (
+            None,
+            {
+                "fields": (
+                    "title",
+                    "caption",
+                    "image",
+                    "image_url",
+                    "preview_large",
+                ),
+                "description": (
+                    "Give each photo an image in one of two ways: upload a "
+                    "file, or paste a direct image link (CDN). If both are "
+                    "given, the link is used. Landscape photos look best."
+                ),
+            },
+        ),
+        ("Order & visibility", {"fields": ("order", "active")}),
+    )
+    readonly_fields = ("preview_large",)
+
+    def preview(self, obj):
+        if not obj.image_src:
+            return "—"
+        return format_html(
+            '<img src="{}" style="width:120px;height:auto;" alt="">',
+            obj.image_src,
+        )
+
+    preview.short_description = "Photo"
 
     def preview_large(self, obj):
         if not obj.image_src:

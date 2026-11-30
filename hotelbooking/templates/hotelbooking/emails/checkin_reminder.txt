@@ -1,0 +1,17 @@
+Hello {{ booking.guest_name }},
+
+Just a reminder — your stay at Deluxe Hotel starts tomorrow.
+
+Booking reference: {{ booking.reference }}
+Room: {{ booking.room.room_name }}
+Check-in: {{ booking.start_date }} from {{ check_in_time }}
+Check-out: {{ booking.end_date }} until {{ check_out_time }}
+Nights: {{ nights }}
+Total: ${{ total }}
+{% if booking.special_requests %}Your requests: {{ booking.special_requests }}
+{% endif %}
+If your plans changed, you can cancel free of charge until today from the Find Booking page — just have your booking reference and email ready.
+
+We look forward to welcoming you.
+
+Deluxe Hotel

@@ -38,6 +38,15 @@ class BookingForm(ModelForm):
             "discount is used instead."
         ),
     )
+    special_requests = forms.CharField(
+        required=False,
+        label="Special requests",
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text=(
+            "Anything we should know? For example early check-in, "
+            "an extra bed or airport pickup."
+        ),
+    )
 
     def __init__(self, *args, stripe_available=True, **kwargs):
         super().__init__(*args, **kwargs)
@@ -78,6 +87,15 @@ class PackageBookingForm(ModelForm):
         required=True,
         label="Email",
         help_text="Your confirmation and booking reference will be sent here.",
+    )
+    special_requests = forms.CharField(
+        required=False,
+        label="Special requests",
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text=(
+            "Anything we should know? For example early check-in, "
+            "an extra bed or airport pickup."
+        ),
     )
     payment_method = forms.ChoiceField(
         label="How would you like to pay?",

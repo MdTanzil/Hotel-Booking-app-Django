@@ -21,6 +21,14 @@
                 {% endif %}
                 <p>Status: <strong>{{ booking.get_status_display }}</strong><br>
                 Payment: <strong>{{ booking.get_payment_status_display }}</strong> ({{ booking.get_payment_method_display }})</p>
+                {% if booking.special_requests %}
+                <p><strong>Special requests:</strong><br>{{ booking.special_requests|linebreaksbr }}</p>
+                {% endif %}
+                {% if kind == "room" %}
+                <div class="mt-4">
+                    <a href="{% url 'hotelbooking:booking-invoice' booking.reference %}" class="btn btn-outline-secondary rounded-0 p-6">Download invoice (PDF)</a>
+                </div>
+                {% endif %}
                 {% if booking.status == "confirmed" %}
                 <div class="mt-4">
                     <a href="{% url 'hotelbooking:guest-cancel-booking' booking.reference %}" class="btn btn-outline-danger rounded-0 p-6">Cancel this booking</a>

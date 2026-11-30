@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}
+Gallery
+{% endblock title %}
+{% block body %}
+    {% include 'hotelbooking/hero.html' with pagename="Gallery" %}
+    <section class="ftco-section bg-light">
+        <div class="container">
+            <div class="row justify-content-center mb-5 pb-3">
+                <div class="col-md-7 heading-section text-center ftco-animate">
+                    <h2>Gallery</h2>
+                    <p>A look around the hotel — rooms, dining and the grounds. Click any photo to see it full size.</p>
+                </div>
+            </div>
+            <div class="row d-flex">
+                {% for photo in photos %}
+                <div class="col-md-4 d-flex ftco-animate">
+                    <div class="blog-entry align-self-stretch">
+                        <a href="{{ photo.image_src }}" target="_blank" rel="noopener"
+                           class="block-20"
+                           style="background-image: url('{{ photo.image_src }}')"></a>
+                        <div class="text mt-3 d-block">
+                            <h3 class="heading mt-3">
+                                <a href="{{ photo.image_src }}" target="_blank" rel="noopener">{{ photo.title }}</a>
+                            </h3>
+                            {% if photo.caption %}<p>{{ photo.caption }}</p>{% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-md-12 text-center">
+                    <p>No photos yet — check back soon.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+{% endblock body %}

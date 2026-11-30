@@ -9,6 +9,7 @@ Check out: {{ booking.end_date }}
 Nights: {{ nights }}
 Total: ${{ total }}
 {% if booking.promo_code %}Promo code: {{ booking.promo_code.code }} ({{ booking.promo_code.discount_percent }}% off)
+{% endif %}{% if booking.special_requests %}Special requests: {{ booking.special_requests }}
 {% endif %}
 
 You can view, change or cancel your booking from the My Bookings page.

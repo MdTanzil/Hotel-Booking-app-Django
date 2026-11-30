@@ -293,6 +293,16 @@ class Booking(BaseModel):
         on_delete=models.SET_NULL,
         related_name="bookings",
     )
+    # Guest requests such as early check-in, an extra bed or airport
+    # pickup — shown to staff in the admin and on the booking detail.
+    special_requests = models.TextField(
+        blank=True,
+        default="",
+        help_text="Guest requests such as early check-in, an extra bed or airport pickup.",
+    )
+    # When the check-in reminder email was sent (None = not sent yet).
+    # The reminder command only mails guests once, the day before.
+    reminder_sent_at = models.DateTimeField(null=True, blank=True)
 
     @property
     def contact_email(self):
@@ -373,6 +383,11 @@ class Package_Booking(BaseModel):
     )
     payment_status = models.CharField(
         max_length=10, choices=PAYMENT_CHOICES, default=PAYMENT_UNPAID
+    )
+    special_requests = models.TextField(
+        blank=True,
+        default="",
+        help_text="Guest requests such as early check-in, an extra bed or airport pickup.",
     )
 
     @property
@@ -747,5 +762,67 @@ class HeroSlide(BaseModel):
         if not self.image_url and not self.image:
             raise ValidationError(
                 "Give the slide an image: either upload one or paste an "
+                "image link (CDN)."
+            )
+
+
+class GalleryPhoto(BaseModel):
+    """One photo on the gallery page, managed in the admin.
+
+    Same image rules as HeroSlide: upload a file, or paste a direct
+    image link (CDN) — the link wins when both are given. On hosts
+    with a read-only filesystem (e.g. the Vercel demo) uploads cannot
+    be saved, so a link is the way to add photos there.
+    """
+
+    title = models.CharField(max_length=200, default="")
+    caption = models.CharField(max_length=300, blank=True, default="")
+    image = models.ImageField(
+        upload_to="gallery/",
+        blank=True,
+        help_text=(
+            "Upload a photo, OR paste a link in the field below — one of "
+            "the two is required. Landscape photos look best. JPG or PNG, "
+            "ideally under 500 KB."
+        ),
+    )
+    image_url = models.URLField(
+        max_length=500,
+        blank=True,
+        default="",
+        verbose_name="Image link (CDN)",
+        help_text=(
+            "Direct link to an image hosted elsewhere, e.g. Cloudinary, "
+            "Imgur or any CDN — paste the URL that ends in .jpg or .png. "
+            "If both an upload and a link are given, the link is used."
+        ),
+    )
+    order = models.PositiveIntegerField(
+        default=0, help_text="Photos show in this order, lowest first."
+    )
+    active = models.BooleanField(
+        default=True, help_text="Untick to hide this photo without deleting it."
+    )
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return self.title or f"Gallery photo #{self.pk}"
+
+    @property
+    def image_src(self):
+        """The URL the gallery uses: the CDN link wins, else the upload."""
+        if self.image_url:
+            return self.image_url
+        if self.image:
+            return self.image.url
+        return ""
+
+    def clean(self):
+        super().clean()
+        if not self.image_url and not self.image:
+            raise ValidationError(
+                "Give the photo an image: either upload one or paste an "
                 "image link (CDN)."
             )

@@ -42,6 +42,7 @@
                             {% if booking.status == "confirmed" %}
                             <a href="{% url 'hotelbooking:change-booking-dates' booking.reference %}" class="btn btn-sm btn-outline-primary mb-1">Change dates</a>
                             <a href="{% url 'hotelbooking:cancel-room-booking' booking.reference %}" class="btn btn-sm btn-outline-danger mb-1">Cancel</a>
+                            <a href="{% url 'hotelbooking:booking-invoice' booking.reference %}" class="btn btn-sm btn-outline-secondary mb-1">Invoice (PDF)</a>
                             {% if booking.payment_status == "unpaid" and stripe_configured %}
                             <form action="{% url 'hotelbooking:pay-now' 'room' booking.reference %}" method="post" class="d-inline">
                                 {% csrf_token %}

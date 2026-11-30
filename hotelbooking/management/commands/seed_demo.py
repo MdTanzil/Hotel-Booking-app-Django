@@ -29,6 +29,7 @@ from hotelbooking.models import (
     Package,
     Package_item,
     PromoCode,
+    GalleryPhoto,
     Review,
     Room,
     RoomAmenity,
@@ -343,6 +344,16 @@ HERO_SLIDES = [
     ("Enjoy A Luxury Experience", "Join With Us", "bg_2.jpg", 1),
 ]
 
+# Gallery photos: (title, caption, theme image file, order).
+GALLERY_PHOTOS = [
+    ("Deluxe King Room", "A bright king room with a garden view.", "image_1.jpg", 0),
+    ("Executive Twin Room", "Two beds, a work desk and room to spread out.", "image_2.jpg", 1),
+    ("Family Suite", "Space for the whole family, with a separate sitting area.", "image_3.jpg", 2),
+    ("The Restaurant", "Breakfast, lunch and dinner served daily.", "menu-1.jpg", 3),
+    ("Dining", "Seasonal dishes from the hotel kitchen.", "menu-2.jpg", 4),
+    ("The Grounds", "Lawns and seating outside the main building.", "image_4.jpg", 5),
+]
+
 EVENTS = [
     (
         "garden-dinner-under-the-stars",
@@ -583,6 +594,19 @@ class Command(BaseCommand):
             if not slide.image or slide.image.name == expected:
                 self._ensure_image(slide.image, image_file)
             self.stdout.write(f"Hero slide: {heading}")
+
+        # Gallery photos: theme images, as admin-editable rows. Same
+        # rule as the hero slides — the image is (re-)copied only while
+        # the photo still uses the seeded file.
+        for title, caption, image_file, order in GALLERY_PHOTOS:
+            photo, _created = GalleryPhoto.objects.get_or_create(
+                title=title,
+                defaults={"caption": caption, "order": order},
+            )
+            expected = f"gallery/{image_file}"
+            if not photo.image or photo.image.name == expected:
+                self._ensure_image(photo.image, image_file)
+            self.stdout.write(f"Gallery photo: {title}")
 
         # Demo promo code: 10% off room stays, valid through 2027.
         PromoCode.objects.get_or_create(

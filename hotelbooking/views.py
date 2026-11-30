@@ -13,7 +13,7 @@ from django.contrib import messages
 from django.views import View
 from django.views.generic import TemplateView, ListView, CreateView, DetailView
 from django.core.files.storage import default_storage
-from .models import Room, Package, Booking, Room_category, Package_Booking, Review, BlogPost, TableBooking, Event, HeroSlide
+from .models import Room, Package, Booking, Room_category, Room_view, RoomAmenity, Package_Booking, Review, BlogPost, TableBooking, Event, HeroSlide, GalleryPhoto
 from .pricing import member_discount_for, discounted_price, stay_total
 from django.db.models import Q, Avg
 from .form import BookingForm, PackageBookingForm, ContactForm, ChangeDatesForm, ReviewForm, FindBookingForm, LeadForm, TableBookingForm
@@ -72,6 +72,67 @@ class HomeTemplate(TemplateView):
         return context
 
 
+def apply_room_filters(request, *querysets):
+    """Filter room lists by the GET filters from the rooms page.
+
+    Filters: max_price (per night), view, bed type, amenities (a room
+    must have every checked amenity), and sort (price low to high or
+    high to low). Bad values are ignored, never an error. Returns the
+    filtered querysets plus the active filter values for the form.
+    """
+    from decimal import Decimal, InvalidOperation
+
+    filters = {
+        "max_price": "",
+        "view": "",
+        "bed_type": "",
+        "amenities": [],
+        "sort": "",
+    }
+    max_price = None
+    raw_price = (request.GET.get("max_price") or "").strip()
+    if raw_price:
+        try:
+            max_price = Decimal(raw_price)
+            filters["max_price"] = raw_price
+        except InvalidOperation:
+            max_price = None
+    view_id = None
+    raw_view = (request.GET.get("view") or "").strip()
+    if raw_view.isdigit() and Room_view.objects.filter(pk=int(raw_view)).exists():
+        view_id = int(raw_view)
+        filters["view"] = raw_view
+    bed_type = (request.GET.get("bed_type") or "").strip()
+    if bed_type in dict(Room.BED_TYPE_CHOICES):
+        filters["bed_type"] = bed_type
+    else:
+        bed_type = ""
+    amenity_ids = []
+    for raw in request.GET.getlist("amenity"):
+        if raw.isdigit() and RoomAmenity.objects.filter(pk=int(raw)).exists():
+            amenity_ids.append(int(raw))
+    filters["amenities"] = [str(a) for a in amenity_ids]
+    sort = (request.GET.get("sort") or "").strip()
+    if sort not in ("price", "-price"):
+        sort = ""
+    filters["sort"] = sort
+
+    filtered = []
+    for qs in querysets:
+        if max_price is not None:
+            qs = qs.filter(room_price__lte=max_price)
+        if view_id:
+            qs = qs.filter(room_view__id=view_id)
+        if bed_type:
+            qs = qs.filter(bed_type=bed_type)
+        for amenity_id in amenity_ids:
+            qs = qs.filter(amenities__id=amenity_id)
+        if sort:
+            qs = qs.order_by("room_price" if sort == "price" else "-room_price")
+        filtered.append(qs.distinct())
+    return (*filtered, filters)
+
+
 class RoomsTemplate(View):
     def get(self, request):
         today = date.today()
@@ -96,6 +157,9 @@ class RoomsTemplate(View):
             id_list.append(i.room.id)
         available_rooms = Room.objects.exclude(id__in=id_list).filter(active=True)
         all_rooms = Room.objects.all().filter(active=True)
+        available_rooms, all_rooms, filters = apply_room_filters(
+            request, available_rooms, all_rooms
+        )
         discount = member_discount_for(request.user)
         for room in list(available_rooms) + list(all_rooms):
             room.display_price = discounted_price(room.room_price, discount)
@@ -104,6 +168,9 @@ class RoomsTemplate(View):
             "rooms": available_rooms,
             "all_rooms": all_rooms,
             "room_categories": Room_category.objects.all(),
+            "room_views": Room_view.objects.all(),
+            "amenities": RoomAmenity.objects.all(),
+            "filters": filters,
             "adults": 2,
             "children": 0,
         }
@@ -471,6 +538,37 @@ class MyBookingsView(LoginRequiredMixin, TemplateView):
         return context
 
 
+class BookingInvoiceView(View):
+    """Download the PDF invoice for a room booking.
+
+    The guest sees their own booking only: signed-in owners and staff
+    get it directly, guests get it after verifying the booking through
+    Find Booking (the session holds their reference). Everyone else
+    gets a 404, which does not reveal whether the reference exists.
+    """
+
+    def get(self, request, reference):
+        booking = get_object_or_404(Booking, reference=reference)
+        allowed = False
+        if request.user.is_authenticated and (
+            request.user.is_staff or booking.user == request.user
+        ):
+            allowed = True
+        elif request.session.get("guest_booking_ref") == reference:
+            allowed = True
+        if not allowed:
+            raise Http404("Booking not found")
+        from .invoices import invoice_pdf
+        from .models import SiteSettings
+
+        pdf = invoice_pdf(booking, SiteSettings.get_settings())
+        response = HttpResponse(pdf, content_type="application/pdf")
+        response["Content-Disposition"] = (
+            f'attachment; filename="invoice-{booking.reference}.pdf"'
+        )
+        return response
+
+
 class PayNowView(LoginRequiredMixin, View):
     def post(self, request, kind, reference):
         if kind not in ("room", "package"):
@@ -577,8 +675,7 @@ class CancelRoomBookingView(LoginRequiredMixin, View):
                 "cancellation ends 2 days before check-in — please contact us.",
             )
             return redirect("hotelbooking:my-bookings")
-        booking.nights = (booking.end_date - booking.start_date).days
-        booking.stay_total = booking.stay_total_amount()
+        # nights / stay_total now come from Booking properties.
         template_name = "hotelbooking/confirm_cancel.html"
         context = {"booking": booking, "kind": "room"}
         return render(request, template_name, context)
@@ -826,6 +923,24 @@ class EventDetailView(DetailView):
     def get_queryset(self):
         return Event.objects.filter(published=True)
 
+
+class GalleryView(ListView):
+    model = GalleryPhoto
+    template_name = "hotelbooking/gallery.html"
+    context_object_name = "photos"
+
+    def get_queryset(self):
+        # Only photos with a usable image: a CDN link always works, an
+        # uploaded file can disappear when the site is redeployed.
+        return [
+            photo
+            for photo in GalleryPhoto.objects.filter(active=True).order_by(
+                "order", "id"
+            )
+            if photo.image_url
+            or (photo.image and default_storage.exists(photo.image.name))
+        ]
+
 class ContactFormView(View):
     template_name = "hotelbooking/contact/main.html"
 
@@ -925,9 +1040,7 @@ class GuestBookingDetailView(View):
                 "this booking.",
             )
             return redirect("hotelbooking:find-booking")
-        if kind == "room":
-            booking.nights = (booking.end_date - booking.start_date).days
-            booking.stay_total = booking.stay_total_amount()
+        # nights / stay_total now come from Booking properties.
         context = {
             "booking": booking,
             "kind": kind,
@@ -968,9 +1081,7 @@ class GuestCancelBookingView(View):
             return redirect(
                 "hotelbooking:guest-booking-detail", reference=reference
             )
-        if kind == "room":
-            booking.nights = (booking.end_date - booking.start_date).days
-            booking.stay_total = booking.stay_total_amount()
+        # nights / stay_total now come from Booking properties.
         context = {
             "booking": booking,
             "kind": kind,

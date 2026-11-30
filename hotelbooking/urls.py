@@ -24,6 +24,8 @@ from .views import (
     BlogDetailView,
     EventListView,
     EventDetailView,
+    GalleryView,
+    BookingInvoiceView,
     WhatsIncludedView,
     RestaurantsTemplateView,
     AboutUsTemplateView,
@@ -56,6 +58,11 @@ urlpatterns = [
         name="booking-package",
     ),
     path("my-bookings/", MyBookingsView.as_view(), name="my-bookings"),
+    path(
+        "my-bookings/<str:reference>/invoice/",
+        BookingInvoiceView.as_view(),
+        name="booking-invoice",
+    ),
     path(
         "my-bookings/cancel-room/<str:reference>/",
         CancelRoomBookingView.as_view(),
@@ -92,6 +99,7 @@ urlpatterns = [
     path('blog/', BlogTemplateView.as_view(),name='blog'),
     path('blog/<slug:slug>/', BlogDetailView.as_view(), name='blog-detail'),
     path('events/', EventListView.as_view(), name='events'),
+    path('gallery/', GalleryView.as_view(), name='gallery'),
     path('events/<slug:slug>/', EventDetailView.as_view(), name='event-detail'),
     path('whats-included/', WhatsIncludedView.as_view(), name='whats-included'),
     path('policies/', PoliciesFaqView.as_view(), name='policies-faq'),

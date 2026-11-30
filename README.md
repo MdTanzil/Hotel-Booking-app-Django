@@ -17,6 +17,12 @@ with a reservation calendar.
 - Holiday packages with descriptions, validity dates and terms
 - Date search showing only rooms free for the requested stay, filtered
   by room type and number of guests
+- Room filters on the Rooms page: max price per night, view, bed type,
+  amenities (a room must have every checked amenity) and price sorting
+- Special requests on booking: early check-in, an extra bed, airport
+  pickup — shown in the admin, on the booking detail and in the
+  confirmation email
+- PDF invoice: download from My Bookings or the guest booking detail
 - Guest checkout — no account needed; the booking is looked up later
   by reference and email on the Find Booking page
 - Per-stay total price (nightly rate × nights), shown in search
@@ -35,6 +41,8 @@ with a reservation calendar.
 ### Content
 
 - Home-page hero slideshow, managed in the admin (see below)
+- Photo gallery, managed in the admin (upload or image link, like the
+  hero slides) — 6 photos seeded
 - Restaurant page with opening times, a sample menu and a Book a
   Table form (lunch and dinner slots)
 - Blog with real posts, and an events calendar with upcoming hotel
@@ -49,6 +57,10 @@ with a reservation calendar.
 
 - Booking, cancellation and date-change confirmations by email
   (SMTP when configured, console backend otherwise)
+- Check-in reminder: emailed to guests arriving tomorrow, once per
+  booking — run `python manage.py send_checkin_reminders` daily
+  (e.g. from cron), or use the "Send check-in reminder" action on
+  the booking list in the admin
 
 ### Admin panel
 
@@ -58,6 +70,7 @@ with a reservation calendar.
   bookings) and cancel, for room and package bookings
 - Leads (group enquiries) and table bookings with status workflow
 - Promo codes with validity dates and optional usage limits
+- Photo gallery photos with upload or image-link options
 - Dashboard: occupancy rate, revenue, today's arrivals/departures
   and per-room occupancy
 - Site information and hero slides (see below)
