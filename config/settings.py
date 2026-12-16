@@ -58,7 +58,6 @@ CSRF_TRUSTED_ORIGINS = [
 INSTALLED_APPS = [
     'ckeditor',
     'ckeditor_uploader',
-    "jazzmin",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -243,10 +242,6 @@ AUTHENTICATION_BACKENDS = (
 )
 
 
-JAZZMIN_SETTINGS = {
-    "site_title": "Hotel Booking",
-    "site_header": "Hotel Booking",
-}
 
 
 # CKEditor Settings
