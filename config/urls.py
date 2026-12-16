@@ -25,7 +25,11 @@ from hotelbooking import urls as hotelbooking_url
 from hotelbooking import sbadmin as _sbadmin  # noqa: F401  (registers SmartBase admins)
 from django_smartbase_admin.admin.site import sb_admin_site
 
+from hotelbooking.admin_actions import booking_quick_action, bookings_csv
+
 urlpatterns = [
+    path("admin/booking-actions/<int:booking_id>/<slug:action>/", booking_quick_action),
+    path("admin/bookings-export.csv", bookings_csv),
     path("admin/", sb_admin_site.urls),
     path("i18n/", include("django.conf.urls.i18n")),
     path("", include(hotelbooking_url)),
