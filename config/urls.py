@@ -22,9 +22,13 @@ from django.conf.urls.static import static
 from django.conf import settings
 from django.urls import path, include
 from hotelbooking import urls as hotelbooking_url
+from hotelbooking import sbadmin as _sbadmin  # noqa: F401  (registers SmartBase admins)
+from django_smartbase_admin.admin.site import sb_admin_site
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("sb-admin/", sb_admin_site.urls),
+    path("i18n/", include("django.conf.urls.i18n")),
     path("", include(hotelbooking_url)),
     path('ckeditor/', include('ckeditor_uploader.urls')),
     path("accounts/", include("allauth.urls")),
