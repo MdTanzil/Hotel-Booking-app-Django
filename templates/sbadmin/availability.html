@@ -1,0 +1,16 @@
+<div style="padding:4px 2px;overflow-x:auto">
+  <div style="font-size:15px;font-weight:600;margin-bottom:10px">Room availability — next 14 days
+    <span style="font-weight:400;opacity:.65;font-size:13px">· green = paid · yellow = unpaid · empty = free</span></div>
+  <table style="border-collapse:collapse;font-size:12px;min-width:760px;width:100%">
+    <thead><tr><th style="text-align:left;padding:5px;border:1px solid #e4e4e7">Room</th>
+    {% for d in days %}<th style="padding:5px;border:1px solid #e4e4e7">{{ d|date:"d M" }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in rows %}<tr>
+      <td style="padding:5px;border:1px solid #e4e4e7;font-weight:600;white-space:nowrap">{{ row.room }}</td>
+      {% for cell in row.cells %}
+      <td title="{{ cell.guest }}" style="padding:5px;border:1px solid #e4e4e7;text-align:center;{% if cell.booked and cell.paid %}background:#dcfce7{% elif cell.booked %}background:#fef9c3{% endif %}">{% if cell.booked %}●{% endif %}</td>
+      {% endfor %}
+    </tr>{% endfor %}
+    </tbody>
+  </table>
+</div>

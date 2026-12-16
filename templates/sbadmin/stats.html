@@ -1,0 +1,22 @@
+<div style="padding:4px 2px">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px">
+    <div style="border:1px solid #e4e4e7;border-radius:12px;padding:14px"><div style="font-size:24px;font-weight:700">{{ check_ins_today }}</div><div style="opacity:.65;font-size:13px">Check-ins today</div></div>
+    <div style="border:1px solid #e4e4e7;border-radius:12px;padding:14px"><div style="font-size:24px;font-weight:700">{{ check_outs_today }}</div><div style="opacity:.65;font-size:13px">Check-outs today</div></div>
+    <div style="border:1px solid #e4e4e7;border-radius:12px;padding:14px"><div style="font-size:24px;font-weight:700">{{ month_bookings }}</div><div style="opacity:.65;font-size:13px">Bookings this month</div></div>
+    <div style="border:1px solid #e4e4e7;border-radius:12px;padding:14px"><div style="font-size:24px;font-weight:700">${{ revenue_paid }}</div><div style="opacity:.65;font-size:13px">Revenue paid (month)</div></div>
+    <div style="border:1px solid #e4e4e7;border-radius:12px;padding:14px"><div style="font-size:24px;font-weight:700">${{ revenue_unpaid }}</div><div style="opacity:.65;font-size:13px">Unpaid (month) · {{ unpaid_bookings }} bookings</div></div>
+    <div style="border:1px solid #e4e4e7;border-radius:12px;padding:14px"><div style="font-size:24px;font-weight:700">{{ occupancy }}%</div><div style="opacity:.65;font-size:13px">Occupancy today ({{ occupied_today }}/{{ rooms_total }} rooms)</div></div>
+    <div style="border:1px solid #e4e4e7;border-radius:12px;padding:14px"><div style="font-size:24px;font-weight:700">{{ new_leads }}</div><div style="opacity:.65;font-size:13px">New leads</div></div>
+  </div>
+  <div style="font-weight:600;margin-bottom:8px">Revenue — last 6 months</div>
+  <div style="display:flex;align-items:flex-end;gap:14px;height:130px;border-bottom:1px solid #e4e4e7;padding:0 6px">
+    {% for c in chart %}
+    <div style="flex:1;text-align:center" title="{{ c.label }}: {{ c.bookings }} bookings, ${{ c.revenue }}">
+      <div style="font-size:12px;opacity:.7">${{ c.revenue|floatformat:0 }}</div>
+      <div style="background:#2563eb;border-radius:6px 6px 0 0;height:{{ c.height }}px;margin-top:4px"></div>
+      <div style="font-size:12px;opacity:.65;padding:5px 0">{{ c.label }} · {{ c.bookings }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  <div style="margin-top:12px"><a href="/admin/bookings-export.csv" style="padding:6px 14px;border:1px solid #d4d4d8;border-radius:8px;text-decoration:none;color:inherit">Download bookings CSV</a></div>
+</div>
