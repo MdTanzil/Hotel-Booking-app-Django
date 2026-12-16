@@ -1,4 +1,4 @@
-"""SmartBase Admin registrations (served at /sb-admin/)."""
+"""SmartBase Admin registrations (served at /admin/)."""
 from django.contrib import admin
 from django_smartbase_admin.admin.admin_base import SBAdmin
 from django_smartbase_admin.admin.site import sb_admin_site
