@@ -12,7 +12,7 @@
                 <div class="p-3 my-4 text-center" style="background: #f8f9fa; border: 1px solid #e9ecef;">
                     <h4 class="mb-1">{{ booking.room.room_name }}</h4>
                     <p class="mb-1">Booking {{ booking.reference }} — currently {{ booking.start_date }} to {{ booking.end_date }}</p>
-                    <p class="mb-1"><span class="price mr-2">${{ booking.room.room_price }}</span> <span class="per">per night</span></p>
+                    <p class="mb-1"><span class="price mr-2">৳{{ booking.room.room_price }}</span> <span class="per">per night</span></p>
                     <p class="mb-0" id="stay-total" data-price="{{ booking.room.room_price }}">Pick your new dates to see the total for your stay.</p>
                 </div>
             </div>

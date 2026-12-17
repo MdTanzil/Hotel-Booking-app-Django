@@ -1,13 +1,13 @@
 Hello {{ booking.guest_name }},
 
-Your booking at Deluxe Hotel is confirmed.
+Your booking request at Deluxe Hotel has been received. Our staff will confirm it and assign your room number shortly.
 
 Booking reference: {{ booking.reference }}
 Room: {{ booking.room.room_name }}
 Check in: {{ booking.start_date }}
 Check out: {{ booking.end_date }}
 Nights: {{ nights }}
-Total: ${{ total }}
+Total (including VAT and service charge): ৳{{ total }}
 {% if booking.promo_code %}Promo code: {{ booking.promo_code.code }} ({{ booking.promo_code.discount_percent }}% off)
 {% endif %}{% if booking.special_requests %}Special requests: {{ booking.special_requests }}
 {% endif %}

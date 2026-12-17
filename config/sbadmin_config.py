@@ -197,12 +197,11 @@ class AvailabilityWidget(SBAdminDashboardHtmlWidget):
 def _menu_items():
     from hotelbooking.models import Booking, Lead
     try:
-        unpaid = Booking.objects.filter(status=Booking.STATUS_CONFIRMED,
-            payment_status=Booking.PAYMENT_UNPAID).count()
+        unpaid = Booking.objects.filter(status=Booking.STATUS_PENDING).count()
         new_leads = Lead.objects.filter(status=Lead.STATUS_NEW).count()
     except Exception:
         unpaid = new_leads = 0
-    bookings_label = f"Bookings ({unpaid} unpaid)" if unpaid else "Bookings"
+    bookings_label = f"Bookings ({unpaid} pending)" if unpaid else "Bookings"
     leads_label = f"Leads ({new_leads} new)" if new_leads else "Leads"
     return [
         SBAdminMenuItem(view_id="dashboard", icon="All-application", label="Dashboard"),
@@ -210,6 +209,7 @@ def _menu_items():
         SBAdminMenuItem(view_id="hotelbooking_package_booking", label="Package bookings"),
         SBAdminMenuItem(view_id="hotelbooking_tablebooking", label="Table bookings"),
         SBAdminMenuItem(view_id="hotelbooking_room", label="Rooms"),
+        SBAdminMenuItem(view_id="hotelbooking_roomunit", label="Room numbers"),
         SBAdminMenuItem(view_id="hotelbooking_package", label="Packages"),
         SBAdminMenuItem(view_id="hotelbooking_promocode", label="Promo codes"),
         SBAdminMenuItem(view_id="hotelbooking_review", label="Reviews"),

@@ -48,16 +48,25 @@ class BookingForm(ModelForm):
         ),
     )
 
+    nid_passport = forms.CharField(
+        required=False,
+        label="NID / Passport number",
+        help_text="Needed at check-in. You can also show it at reception.",
+    )
+
     def __init__(self, *args, stripe_available=True, **kwargs):
         super().__init__(*args, **kwargs)
         if not stripe_available:
             self.fields["payment_method"].choices = [
-                (Booking.PAY_AT_PROPERTY, "Pay at the hotel")
+                c for c in Booking.PAYMENT_METHOD_CHOICES
+                if c[0] != Booking.PAY_ONLINE
             ]
 
     class Meta:
         model = Booking
-        exclude = ["active", "room", "user", "reference", "status", "payment_status", "discount_rate", "promo_code"]
+        exclude = ["active", "room", "unit", "user", "reference", "status",
+                   "payment_status", "discount_rate", "promo_code",
+                   "checked_in_at", "checked_out_at", "reminder_sent_at"]
 
     def clean(self):
         cleaned_data = super().clean()

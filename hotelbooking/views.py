@@ -15,6 +15,8 @@ from django.views.generic import TemplateView, ListView, CreateView, DetailView
 from django.core.files.storage import default_storage
 from .models import Room, Package, Booking, Room_category, Room_view, RoomAmenity, Package_Booking, Review, BlogPost, TableBooking, Event, HeroSlide, GalleryPhoto
 from .pricing import member_discount_for, discounted_price, stay_total
+from .availability import inventory_available
+from .models import SiteSettings
 from django.db.models import Q, Avg
 from .form import BookingForm, PackageBookingForm, ContactForm, ChangeDatesForm, ReviewForm, FindBookingForm, LeadForm, TableBookingForm
 from .emails import (
@@ -140,22 +142,15 @@ class RoomsTemplate(View):
         # Calculate tomorrow's date
         tomorrow = today + timedelta(days=1)
 
-        # Get a list of all booked rooms for today and tomorrow
-        booked_rooms = Booking.objects.filter(
-            start_date__lte=today,
-            end_date__gt=today,
-            status=Booking.STATUS_CONFIRMED,
-        ) | Booking.objects.filter(
-            start_date__lt=tomorrow,
-            end_date__gte=tomorrow,
-            status=Booking.STATUS_CONFIRMED,
+        # Categories with at least one physical room free tonight.
+        available_rooms = Room.objects.filter(
+            active=True,
+            id__in=[
+                room.id
+                for room in Room.objects.filter(active=True)
+                if inventory_available(room, today, tomorrow)
+            ],
         )
-
-        # Get a list of all rooms that are not booked today or tomorrow
-        id_list = []
-        for i in booked_rooms:
-            id_list.append(i.room.id)
-        available_rooms = Room.objects.exclude(id__in=id_list).filter(active=True)
         all_rooms = Room.objects.all().filter(active=True)
         available_rooms, all_rooms, filters = apply_room_filters(
             request, available_rooms, all_rooms
@@ -220,13 +215,14 @@ class RoomsTemplate(View):
             else:
                 room_type_id = None
 
-        # Rooms that are not booked during the requested period.
-        unavailable_rooms = Booking.objects.filter(
-            Q(start_date__lt=end_date) & Q(end_date__gt=start_date),
-            status=Booking.STATUS_CONFIRMED,
-        ).values_list("room_id", flat=True)
-        available_rooms = Room.objects.exclude(id__in=unavailable_rooms).filter(
-            active=True, max_person__gte=guests
+        # Categories with a free physical room for the whole period.
+        available_rooms = Room.objects.filter(
+            active=True, max_person__gte=guests,
+            id__in=[
+                room.id
+                for room in Room.objects.filter(active=True)
+                if inventory_available(room, start, end)
+            ],
         )
         if room_type_id:
             available_rooms = available_rooms.filter(
@@ -357,8 +353,21 @@ class CreateBookingRoom(View):
             instance=Booking(room=room),
             stripe_available=stripe_configured(),
         )
+        if form.is_valid() and not inventory_available(
+            room, form.cleaned_data["start_date"], form.cleaned_data["end_date"]
+        ):
+            messages.error(
+                request,
+                f"Sorry, {room.room_name} is fully booked for those dates. "
+                "Please choose different dates or another room type.",
+            )
+            return redirect("hotelbooking:rooms")
         if form.is_valid():
             booking = form.save(commit=False)
+            # Guests book the category only; staff assign the room number
+            # when they confirm, so the booking starts as pending.
+            booking.status = Booking.STATUS_PENDING
+            booking.unit = None
             if request.user.is_authenticated:
                 booking.user = request.user
             member_rate = member_discount_for(request.user)
@@ -393,7 +402,7 @@ class CreateBookingRoom(View):
                     )
                 messages.warning(
                     request,
-                    "Your booking is confirmed, but online payment could "
+                    "Your booking request is received, but online payment could "
                     "not be started — please pay at the hotel or try again "
                     "from My Bookings.",
                 )
@@ -407,15 +416,22 @@ class CreateBookingRoom(View):
                     discount_note = " — member rate applied, 10% off"
                 else:
                     discount_note = ""
+                settings_row = SiteSettings.load()
+                pay_note = ""
+                if booking.payment_method == Booking.PAY_BKASH and settings_row.bkash_number:
+                    pay_note = f" Please send payment to bKash {settings_row.bkash_number} and keep the transaction ID."
+                elif booking.payment_method == Booking.PAY_NAGAD and settings_row.nagad_number:
+                    pay_note = f" Please send payment to Nagad {settings_row.nagad_number} and keep the transaction ID."
                 messages.success(
                     request,
-                    f"Your booking for {room.room_name} is confirmed for "
+                    f"Your booking request for {room.room_name} is received for "
                     f"{form.cleaned_data['start_date']} to "
                     f"{form.cleaned_data['end_date']} ({nights} night"
-                    f"{'s' if nights != 1 else ''}, total ${total}"
-                    f"{discount_note}). "
+                    f"{'s' if nights != 1 else ''}, total ৳{booking.grand_total} "
+                    f"including VAT and service charge{discount_note}). "
                     f"Your booking reference is {booking.reference}. "
-                    "Our team will call you for confirmation.",
+                    "Our staff will confirm your booking and assign your "
+                    f"room number shortly.{pay_note}",
                 )
             if request.user.is_authenticated:
                 return redirect("hotelbooking:rooms")
@@ -493,7 +509,7 @@ class PackageBookingCreateView(View):
                     )
                 messages.warning(
                     request,
-                    "Your booking is confirmed, but online payment could "
+                    "Your booking request is received, but online payment could "
                     "not be started — please pay at the hotel or try again "
                     "from My Bookings.",
                 )

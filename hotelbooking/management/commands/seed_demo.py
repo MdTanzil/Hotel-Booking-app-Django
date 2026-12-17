@@ -32,6 +32,7 @@ from hotelbooking.models import (
     GalleryPhoto,
     Review,
     Room,
+    RoomUnit,
     RoomAmenity,
     Room_category,
     Room_view,
@@ -480,6 +481,15 @@ class Command(BaseCommand):
             self._ensure_image(room.room_image, image)
             rooms[name] = room
             self.stdout.write(f"Room: {name}")
+
+        # Physical room numbers per category: floor 2..7, five per floor.
+        for index, room in enumerate(rooms.values()):
+            floor = 2 + index
+            for n in range(1, 6):
+                RoomUnit.objects.get_or_create(
+                    room=room, number=str(floor * 100 + n),
+                    defaults={"floor": floor},
+                )
 
         items = {
             name: Package_item.objects.get_or_create(item_name=name)[0]

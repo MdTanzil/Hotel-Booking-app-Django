@@ -11,7 +11,7 @@
                 <h2 class="mb-4">Cancel booking {{ booking.reference }}?</h2>
                 {% if kind == "room" %}
                 <p><strong>{{ booking.room.room_name }}</strong><br>
-                {{ booking.start_date }} to {{ booking.end_date }} ({{ booking.nights }} nights, total ${{ booking.stay_total }})<br>
+                {{ booking.start_date }} to {{ booking.end_date }} ({{ booking.nights }} nights, total ৳{{ booking.stay_total }})<br>
                 Guest: {{ booking.guest_name }}</p>
                 {% else %}
                 <p><strong>{{ booking.package.name }}</strong> package<br>
