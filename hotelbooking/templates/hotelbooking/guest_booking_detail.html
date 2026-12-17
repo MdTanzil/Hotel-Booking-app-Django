@@ -11,11 +11,11 @@
                 <h2 class="mb-4">Booking {{ booking.reference }}</h2>
                 {% if kind == "room" %}
                 <p><strong>{{ booking.room.room_name }}</strong><br>
-                {{ booking.start_date }} to {{ booking.end_date }} ({{ booking.nights }} night{{ booking.nights|pluralize }}, total ${{ booking.stay_total }})<br>
+                {{ booking.start_date }} to {{ booking.end_date }} ({{ booking.nights }} night{{ booking.nights|pluralize }}, total ৳{{ booking.stay_total }})<br>
                 Guest: {{ booking.guest_name }}<br>
                 Email: {{ booking.contact_email }}</p>
                 {% else %}
-                <p><strong>{{ booking.package.name }}</strong> package — ${{ booking.package.price }} per night<br>
+                <p><strong>{{ booking.package.name }}</strong> package — ৳{{ booking.package.price }} per night<br>
                 Guest: {{ booking.name }}<br>
                 Email: {{ booking.contact_email }}</p>
                 {% endif %}

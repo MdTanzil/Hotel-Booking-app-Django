@@ -18,6 +18,7 @@ from .models import (
     Review,
     Room,
     RoomAmenity,
+    RoomUnit,
     Room_category,
     Room_view,
     SiteSettings,
@@ -31,6 +32,7 @@ class BookingSBAdmin(SBAdmin):
     sbadmin_list_display = (
         "reference",
         "guest_name",
+        "unit",
         "visits",
         "room",
         "start_date",
@@ -42,7 +44,7 @@ class BookingSBAdmin(SBAdmin):
     readonly_fields = ("guest_history", "reference")
     fieldsets = (
         (None, {"fields": (
-            "reference", "guest_name", "email", "phone_number", "room",
+            "reference", "guest_name", "email", "phone_number", "nid_passport", "room", "unit",
             "start_date", "end_date", "status", "payment_status",
             "payment_method", "discount_rate", "promo_code",
             "special_requests", "user",
@@ -116,6 +118,15 @@ class TableBookingSBAdmin(SBAdmin):
     model = TableBooking
     sbadmin_list_display = ('name', 'email', 'date', 'time', 'guests', 'status')
     fieldsets = ((None, {"fields": ('active', 'name', 'email', 'phone_number', 'date', 'time', 'guests', 'occasion', 'message', 'status')}),)
+
+
+@admin.register(RoomUnit, site=sb_admin_site)
+class RoomUnitSBAdmin(SBAdmin):
+    model = RoomUnit
+    sbadmin_list_display = ("number", "room", "floor", "status", "active")
+    sbadmin_list_filter = ("status", "floor", "room")
+    search_fields = ("number",)
+    fieldsets = ((None, {"fields": ("room", "number", "floor", "status", "active")}),)
 
 
 @admin.register(Room, site=sb_admin_site)

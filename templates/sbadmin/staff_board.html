@@ -1,0 +1,68 @@
+<!doctype html><html><head><title>Staff board</title>
+<meta http-equiv="refresh" content="10">
+<style>
+body{font-family:system-ui,sans-serif;margin:20px;background:#fafafa;color:#111827}
+h1{font-size:22px} h2{font-size:16px;margin-top:28px}
+.grid{display:flex;flex-wrap:wrap;gap:10px}
+.unit{width:150px;border-radius:12px;padding:12px;border:1px solid #e4e4e7;background:#fff}
+.unit .num{font-size:22px;font-weight:700}
+.vacant{background:#dcfce7}.occupied{background:#fee2e2}.dirty{background:#fef9c3}
+.cleaning{background:#dbeafe}.maintenance{background:#e5e7eb}
+small{opacity:.7} button{cursor:pointer;border:1px solid #d4d4d8;background:#fff;border-radius:7px;padding:4px 10px}
+.primary{background:#111827;color:#fff;border-color:#111827}
+table{border-collapse:collapse;background:#fff}td,th{border:1px solid #e4e4e7;padding:7px 10px;text-align:left}
+.msg{background:#dcfce7;border-radius:8px;padding:10px 14px;margin:8px 0}
+.err{background:#fee2e2}
+input,select{padding:6px;border:1px solid #d4d4d8;border-radius:7px}
+form.inline{display:inline}
+</style></head><body>
+<h1>Staff board — {{ today }} <small>(auto-refresh 10s · <a href="/admin/">Admin</a>)</small></h1>
+{% for m in messages %}<div class="msg {% if m.tags == 'error' %}err{% endif %}">{{ m }}</div>{% endfor %}
+
+<h2>Pending bookings — assign room number &amp; confirm ({{ pending|length }})</h2>
+{% if pending %}<table><tr><th>Ref</th><th>Guest</th><th>Phone</th><th>Category</th><th>Dates</th><th>Total</th><th>Pay</th><th>Room number</th><th></th></tr>
+{% for row in pending %}<tr>
+<td>{{ row.booking.reference }}</td><td>{{ row.booking.guest_name }}</td><td>{{ row.booking.phone_number }}</td>
+<td>{{ row.booking.room.room_name }}</td><td>{{ row.booking.start_date }} → {{ row.booking.end_date }}</td>
+<td>৳{{ row.booking.grand_total }}</td><td>{{ row.booking.get_payment_method_display }}</td>
+<td><form method="post" class="inline">{% csrf_token %}
+<input type="hidden" name="action" value="confirm"><input type="hidden" name="booking_id" value="{{ row.booking.pk }}">
+<select name="unit_id" required>{% for u in row.free_units %}<option value="{{ u.pk }}">{{ u.number }} ({{ u.get_status_display }})</option>{% empty %}<option value="">No room free</option>{% endfor %}</select>
+<button class="primary" type="submit">Confirm</button></form></td>
+<td><form method="post" class="inline">{% csrf_token %}
+<input type="hidden" name="action" value="reject"><input type="hidden" name="booking_id" value="{{ row.booking.pk }}">
+<button type="submit">Reject</button></form></td></tr>{% endfor %}</table>
+{% else %}<p><small>No pending bookings.</small></p>{% endif %}
+
+<h2>Arrivals today ({{ arrivals|length }}) · Departures today ({{ departures|length }})</h2>
+<table><tr><th>Ref</th><th>Guest</th><th>Room</th><th>Dates</th><th></th></tr>
+{% for b in arrivals %}<tr><td>{{ b.reference }}</td><td>{{ b.guest_name }}</td><td>{{ b.unit.number|default:"—" }}</td><td>{{ b.start_date }} → {{ b.end_date }}</td>
+<td><form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="check_in"><input type="hidden" name="booking_id" value="{{ b.pk }}"><button class="primary">Check in</button></form></td></tr>{% endfor %}
+{% for b in departures %}<tr><td>{{ b.reference }}</td><td>{{ b.guest_name }}</td><td>{{ b.unit.number|default:"—" }}</td><td>{{ b.start_date }} → {{ b.end_date }}</td>
+<td><form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="check_out"><input type="hidden" name="booking_id" value="{{ b.pk }}"><button>Check out</button></form></td></tr>{% endfor %}
+</table>
+
+<h2>Walk-in booking</h2>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="walk_in">
+<input name="guest_name" placeholder="Guest name" required>
+<input name="phone_number" placeholder="Phone">
+<input name="nid_passport" placeholder="NID / Passport">
+<select name="room_id" id="walkin-room">{% for r in rooms %}<option value="{{ r.pk }}">{{ r.room_name }}</option>{% endfor %}</select>
+<select name="unit_id">{% for floor, rows in floors %}{% for row in rows %}<option value="{{ row.unit.pk }}" data-room="{{ row.unit.room_id }}">{{ row.unit.number }} · {{ row.unit.room.room_name }}</option>{% endfor %}{% endfor %}</select>
+<input type="date" name="start_date" value="{{ today|date:'Y-m-d' }}">
+<input type="date" name="end_date" value="{{ tomorrow|date:'Y-m-d' }}">
+<select name="payment_method"><option value="cash">Cash</option><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="pay_at_property">Pay at hotel</option></select>
+<label><input type="checkbox" name="paid"> Paid</label>
+<button class="primary" type="submit">Book walk-in</button></form>
+
+{% for floor, rows in floors %}
+<h2>Floor {{ floor }}</h2>
+<div class="grid">{% for row in rows %}
+<div class="unit {{ row.unit.status }}"><div class="num">{{ row.unit.number }}</div>
+<div>{{ row.unit.room.room_name }}</div><small>{{ row.unit.get_status_display }}</small>
+{% if row.booking %}<div><small>{{ row.booking.guest_name }} · out {{ row.booking.end_date }}</small></div>{% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="unit_status"><input type="hidden" name="unit_id" value="{{ row.unit.pk }}">
+<select name="status">{% for value,label in unit_statuses %}<option value="{{ value }}" {% if row.unit.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<button type="submit">Set</button></form></div>
+{% endfor %}</div>{% endfor %}
+</body></html>

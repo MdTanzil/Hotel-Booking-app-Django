@@ -45,12 +45,12 @@ def send_booking_confirmation(booking):
     nights = _nights(booking)
     return _send(
         _contact_email(booking),
-        f"Your booking is confirmed - {booking.reference}",
+        f"Your booking request is received - {booking.reference}",
         "hotelbooking/emails/booking_confirmation.txt",
         {
             "booking": booking,
             "nights": nights,
-            "total": booking.stay_total_amount(),
+            "total": booking.grand_total,
         },
     )
 
@@ -95,7 +95,7 @@ def send_checkin_reminder(booking):
         {
             "booking": booking,
             "nights": nights,
-            "total": booking.stay_total_amount(),
+            "total": booking.grand_total,
             "check_in_time": site.check_in_time if site else "2:00 PM",
             "check_out_time": site.check_out_time if site else "12:00 PM",
         },
@@ -111,6 +111,6 @@ def send_booking_dates_changed(booking):
         {
             "booking": booking,
             "nights": nights,
-            "total": booking.stay_total_amount(),
+            "total": booking.grand_total,
         },
     )

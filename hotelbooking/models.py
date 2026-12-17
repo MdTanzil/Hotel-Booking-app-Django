@@ -114,6 +114,46 @@ class Room(BaseModel):
         return [line.strip() for line in self.whats_included.splitlines() if line.strip()]
 
 
+class RoomUnit(BaseModel):
+    """One physical room (501, 502, ...) under a room category (Room).
+
+    Guests book the category; staff assign a specific unit when they
+    confirm the booking. Housekeeping status lives here so the staff
+    board can show every room number in real time.
+    """
+
+    STATUS_VACANT = "vacant"
+    STATUS_OCCUPIED = "occupied"
+    STATUS_DIRTY = "dirty"
+    STATUS_CLEANING = "cleaning"
+    STATUS_MAINTENANCE = "maintenance"
+    STATUS_CHOICES = [
+        (STATUS_VACANT, "Vacant (ready)"),
+        (STATUS_OCCUPIED, "Occupied"),
+        (STATUS_DIRTY, "Dirty (needs cleaning)"),
+        (STATUS_CLEANING, "Cleaning"),
+        (STATUS_MAINTENANCE, "Maintenance"),
+    ]
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="units")
+    number = models.CharField(max_length=10)
+    floor = models.IntegerField(default=1)
+    status = models.CharField(
+        max_length=15, choices=STATUS_CHOICES, default=STATUS_VACANT
+    )
+
+    class Meta:
+        ordering = ["floor", "number"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["room", "number"], name="unique_unit_number_per_room"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.number} ({self.room.room_name})"
+
+
 class Package_item(BaseModel):
     item_name = models.CharField(max_length=50)
 
@@ -235,9 +275,11 @@ class PromoCode(BaseModel):
 
 
 class Booking(BaseModel):
+    STATUS_PENDING = "pending"
     STATUS_CONFIRMED = "confirmed"
     STATUS_CANCELLED = "cancelled"
     STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending (waiting for staff)"),
         (STATUS_CONFIRMED, "Confirmed"),
         (STATUS_CANCELLED, "Cancelled"),
     ]
@@ -248,15 +290,32 @@ class Booking(BaseModel):
         (PAYMENT_PAID, "Paid"),
     ]
     PAY_AT_PROPERTY = "pay_at_property"
+    PAY_BKASH = "bkash"
+    PAY_NAGAD = "nagad"
+    PAY_CASH = "cash"
     PAY_ONLINE = "online"
     PAYMENT_METHOD_CHOICES = [
         (PAY_AT_PROPERTY, "Pay at the hotel"),
+        (PAY_BKASH, "bKash"),
+        (PAY_NAGAD, "Nagad"),
+        (PAY_CASH, "Cash"),
         (PAY_ONLINE, "Pay online now by card"),
     ]
 
     start_date = models.DateField()
     end_date = models.DateField()
     room = models.ForeignKey(Room, on_delete=models.CASCADE)
+    # Assigned by staff at confirmation — guests never pick a room number.
+    unit = models.ForeignKey(
+        RoomUnit, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="bookings",
+    )
+    nid_passport = models.CharField(
+        max_length=30, blank=True, default="",
+        help_text="NID or passport number (required at check-in in Bangladesh).",
+    )
+    checked_in_at = models.DateTimeField(null=True, blank=True)
+    checked_out_at = models.DateTimeField(null=True, blank=True)
     guest_name = models.CharField(max_length=100)
     phone_number = models.CharField(max_length=15)
     email = models.EmailField(blank=True, default="")
@@ -274,7 +333,7 @@ class Booking(BaseModel):
     )
     reference = models.CharField(max_length=12, unique=True, null=True, blank=True)
     status = models.CharField(
-        max_length=10, choices=STATUS_CHOICES, default=STATUS_CONFIRMED
+        max_length=10, choices=STATUS_CHOICES, default=STATUS_PENDING
     )
     payment_status = models.CharField(
         max_length=10, choices=PAYMENT_CHOICES, default=PAYMENT_UNPAID
@@ -327,6 +386,24 @@ class Booking(BaseModel):
 
         nights = (self.end_date - self.start_date).days
         return stay_total(self.room.room_price, nights, self.discount_rate)
+
+    @property
+    def service_charge(self):
+        settings = SiteSettings.load()
+        return (self.stay_total * settings.service_charge_percent / 100).quantize(
+            Decimal("0.01")
+        )
+
+    @property
+    def vat(self):
+        settings = SiteSettings.load()
+        return (
+            (self.stay_total + self.service_charge) * settings.vat_percent / 100
+        ).quantize(Decimal("0.01"))
+
+    @property
+    def grand_total(self):
+        return self.stay_total + self.service_charge + self.vat
 
     def save(self, *args, **kwargs):
         if not self.reference:
@@ -397,6 +474,24 @@ class Package_Booking(BaseModel):
         if self.user:
             return self.user.email
         return ""
+
+    @property
+    def service_charge(self):
+        settings = SiteSettings.load()
+        return (self.stay_total * settings.service_charge_percent / 100).quantize(
+            Decimal("0.01")
+        )
+
+    @property
+    def vat(self):
+        settings = SiteSettings.load()
+        return (
+            (self.stay_total + self.service_charge) * settings.vat_percent / 100
+        ).quantize(Decimal("0.01"))
+
+    @property
+    def grand_total(self):
+        return self.stay_total + self.service_charge + self.vat
 
     def save(self, *args, **kwargs):
         if not self.reference:
@@ -682,6 +777,27 @@ class SiteSettings(BaseModel):
         default="12:00 PM",
         help_text="As shown on the Policies page, e.g. 12:00 PM",
     )
+    bkash_number = models.CharField(
+        max_length=20, blank=True, default="",
+        help_text="bKash number shown to guests who choose bKash.",
+    )
+    nagad_number = models.CharField(
+        max_length=20, blank=True, default="",
+        help_text="Nagad number shown to guests who choose Nagad.",
+    )
+    vat_percent = models.DecimalField(
+        max_digits=5, decimal_places=2, default=Decimal("15"),
+        help_text="VAT % added on top of the room rate + service charge.",
+    )
+    service_charge_percent = models.DecimalField(
+        max_digits=5, decimal_places=2, default=Decimal("10"),
+        help_text="Service charge % added on top of the room rate.",
+    )
+
+    @classmethod
+    def load(cls):
+        obj = cls.objects.first()
+        return obj if obj is not None else cls()
 
     class Meta:
         verbose_name = "Site information"
